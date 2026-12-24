@@ -91,6 +91,11 @@ jobs:
 
       - name: Configure CMake
         run: cmake --preset x-android-ci-armv7 -DPROTOC_EXECUTABLE=$(which protoc) -DDUSK_ENABLE_CODE_MODS=OFF -DCMAKE_CXX_FLAGS="-DVK_NULL_HANDLE=0" -DCMAKE_C_FLAGS="-DVK_NULL_HANDLE=0"
+        
+      - name: Patch Dawn VK_NULL_HANDLE for 32-bit ARMv7
+        run: |
+          grep -rn "VK_NULL_HANDLE" build/android-armv7/_deps/dawn-src/include/
+          sed -i 's/define VK_NULL_HANDLE nullptr/define VK_NULL_HANDLE 0/g' build/android-armv7/_deps/dawn-src/include/dawn/native/VulkanBackend.h build/android-armv7/_deps/dawn-src/src/dawn/common/vulkan_platform.h || true
 
 
       - name: Build native library
