@@ -90,7 +90,8 @@ jobs:
         uses: mozilla-actions/sccache-action@v0.0.10
 
       - name: Configure CMake
-        run: cmake --preset x-android-ci-armv7 -DPROTOC_EXECUTABLE=$(which protoc) -DDUSK_ENABLE_CODE_MODS=OFF
+        run: cmake --preset x-android-ci-armv7 -DPROTOC_EXECUTABLE=$(which protoc) -DDUSK_ENABLE_CODE_MODS=OFF -DCMAKE_CXX_FLAGS="-DVK_NULL_HANDLE=0" -DCMAKE_C_FLAGS="-DVK_NULL_HANDLE=0"
+
 
       - name: Build native library
         run: cmake --build build/android-armv7 --target dusklight
