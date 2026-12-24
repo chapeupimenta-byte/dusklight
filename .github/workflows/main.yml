@@ -28,8 +28,9 @@ jobs:
 
       - name: Install dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get -y install ninja-build
+         sudo apt-get update
+         sudo apt-get -y install ninja-build protobuf-compiler
+
 
       - name: Setup Java
         uses: actions/setup-java@v5
@@ -76,7 +77,8 @@ jobs:
         uses: mozilla-actions/sccache-action@v0.0.10
 
       - name: Configure CMake
-        run: cmake --preset x-android-ci-armv7
+        run: cmake --preset x-android-ci-armv7 -DPROTOC_EXECUTABLE=$(which protoc)
+
 
       - name: Build native library
         run: cmake --build --preset x-android-ci-armv7 --target dusklight
