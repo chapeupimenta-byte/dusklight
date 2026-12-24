@@ -73,17 +73,30 @@ jobs:
           sed -i "s|build/android-arm64|build/android-armv7|g" platforms/android/app/build.gradle
           sed -i "s|'arm64-v8a'|'armeabi-v7a'|g" platforms/android/app/build.gradle
 
+          python3 - << 'EOF'
+          p = "platforms/android/app/build.gradle"
+          s = open(p).read()
+          old = """        [
+              from: new File(duskRepoDir, 'build/android-armv7/bundled_mods'),
+              into: 'mods',
+              includes: ['*.dusk']
+          ]"""
+          s = s.replace(",\n" + old, "")
+          open(p, "w").write(s)
+          EOF
+
+
       - name: Setup sccache
         uses: mozilla-actions/sccache-action@v0.0.10
 
       - name: Configure CMake
-        run: cmake --preset x-android-ci-armv7 -DPROTOC_EXECUTABLE=$(which protoc)
-
+        run: cmake --preset x-android-ci-armv7 -DPROTOC_EXECUTABLE=$(which protoc) -DDUSK_ENABLE_CODE_MODS=OFF
 
       - name: Build native library
         run: cmake --build --preset x-android-ci-armv7 --target dusklight
 
       - name: Build bundled mods
+        if: false
         run: cmake --build --preset x-android-ci-armv7 --target dusklight_mods
 
       - name: Build APK
