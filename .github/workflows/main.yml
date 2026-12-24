@@ -93,7 +93,8 @@ jobs:
         run: cmake --preset x-android-ci-armv7 -DPROTOC_EXECUTABLE=$(which protoc) -DDUSK_ENABLE_CODE_MODS=OFF
 
       - name: Build native library
-        run: cmake --build --preset x-android-ci-armv7 --target dusklight
+        run: cmake --build build/android-armv7 --target dusklight
+
 
       - name: Build bundled mods
         if: false
