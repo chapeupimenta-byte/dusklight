@@ -94,8 +94,10 @@ jobs:
         
       - name: Patch Dawn VK_NULL_HANDLE for 32-bit ARMv7
         run: |
-          find build/android-armv7/_deps -type f \( -name "*.h" -o -name "*.hpp" \) -exec sed -i -E 's/^[[:space:]]*#[[:space:]]*define[[:space:]]+VK_NULL_HANDLE[[:space:]]+.*/#define VK_NULL_HANDLE 0/g' {} +
-
+          echo '#undef VK_NULL_HANDLE' >> build/android-armv7/_deps/dawn-src/src/dawn/common/vulkan_platform.h
+          echo '#define VK_NULL_HANDLE 0' >> build/android-armv7/_deps/dawn-src/src/dawn/common/vulkan_platform.h
+          sed -i 's/dedicatedInfo\.buffer = VK_NULL_HANDLE/dedicatedInfo.buffer = 0/g' build/android-armv7/_deps/dawn-src/src/dawn/native/vulkan/ResourceMemoryAllocatorVk.cpp
+          sed -i 's/dedicatedInfo\.image = VK_NULL_HANDLE/dedicatedInfo.image = 0/g' build/android-armv7/_deps/dawn-src/src/dawn/native/vulkan/ResourceMemoryAllocatorVk.cpp          
 
       - name: Build native library
         run: cmake --build build/android-armv7 --target dusklight
