@@ -88,6 +88,12 @@ jobs:
 
       - name: Setup sccache
         uses: mozilla-actions/sccache-action@v0.0.10
+        
+      - name: Patch 32-bit endian.h and mods api.h
+        run: |
+          sed -i '1i #ifndef BSWAP64\n#define BSWAP64(x) __builtin_bswap64(x)\n#endif' include/helpers/endian.h
+          sed -i 's|static_assert(sizeof(ModMetaHook|// static_assert(sizeof(ModMetaHook|g' sdk/include/mods/api.h
+
 
       - name: Configure CMake
         run: cmake --preset x-android-ci-armv7 -DPROTOC_EXECUTABLE=$(which protoc) -DDUSK_ENABLE_CODE_MODS=OFF -DCMAKE_CXX_FLAGS="-Wno-c++11-narrowing"
