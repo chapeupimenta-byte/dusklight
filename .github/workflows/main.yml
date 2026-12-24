@@ -90,7 +90,8 @@ jobs:
         uses: mozilla-actions/sccache-action@v0.0.10
 
       - name: Configure CMake
-        run: cmake --preset x-android-ci-armv7 -DPROTOC_EXECUTABLE=$(which protoc) -DDUSK_ENABLE_CODE_MODS=OFF
+        run: cmake --preset x-android-ci-armv7 -DPROTOC_EXECUTABLE=$(which protoc) -DDUSK_ENABLE_CODE_MODS=OFF -DCMAKE_CXX_FLAGS="-Wno-c++11-narrowing"
+
         
       - name: Patch Dawn VK_NULL_HANDLE for 32-bit ARMv7
         run: |
