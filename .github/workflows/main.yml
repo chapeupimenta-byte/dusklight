@@ -93,7 +93,7 @@ jobs:
         run: |
           sed -i '1i #ifndef BSWAP64\n#define BSWAP64(x) __builtin_bswap64(x)\n#endif' include/helpers/endian.h
           sed -i 's|static_assert(sizeof(ModMetaHook|// static_assert(sizeof(ModMetaHook|g' sdk/include/mods/api.h
-
+          sed -i 's|mDoMtx_stack_c::multVec(o_pos, &mult);|{ Vec _tmp_o = *o_pos; mDoMtx_stack_c::multVec(\&_tmp_o, \&mult); }|g' src/d/d_map_path_dmap.cpp
 
       - name: Configure CMake
         run: cmake --preset x-android-ci-armv7 -DPROTOC_EXECUTABLE=$(which protoc) -DDUSK_ENABLE_CODE_MODS=OFF -DCMAKE_CXX_FLAGS="-Wno-c++11-narrowing"
