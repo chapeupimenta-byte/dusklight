@@ -94,8 +94,9 @@ jobs:
         
       - name: Patch Dawn VK_NULL_HANDLE for 32-bit ARMv7
         run: |
-          grep -rn "VK_NULL_HANDLE" build/android-armv7/_deps/dawn-src/include/
-          sed -i 's/define VK_NULL_HANDLE nullptr/define VK_NULL_HANDLE 0/g' build/android-armv7/_deps/dawn-src/include/dawn/native/VulkanBackend.h build/android-armv7/_deps/dawn-src/src/dawn/common/vulkan_platform.h || true
+          grep -rn "VK_NULL_HANDLE" build/android-armv7/_deps/dawn-src/src/ || true
+          find build/android-armv7/_deps/dawn-src -type f \( -name "*.h" -o -name "*.hpp" \) -exec sed -i 's/#define VK_NULL_HANDLE nullptr/#define VK_NULL_HANDLE 0/g' {} +
+
 
 
       - name: Build native library
