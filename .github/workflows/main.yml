@@ -96,8 +96,7 @@ jobs:
           sed -i 's|mDoMtx_stack_c::multVec(o_pos, &mult);|{ Vec _tmp_o = *o_pos; mDoMtx_stack_c::multVec(\&_tmp_o, \&mult); }|g' src/d/d_map_path_dmap.cpp
           sed -i 's|s16 cLib_targetAngleY(const Vec\* lhs, const Vec\* rhs);|s16 cLib_targetAngleY(const Vec* lhs, const Vec* rhs);\ninline s16 cLib_targetAngleY(const Vec* lhs, const BE<Vec>* rhs) { Vec _r = *rhs; return cLib_targetAngleY(lhs, \&_r); }|g' include/SSystem/SComponent/c_lib.h
           sed -i 's|inline void mDoAud_mEnvse_initStaticEnvSe(u8 param_0, u8 param_1, u8 param_2, u8 param_3, const Vec\* param_4)|inline void mDoAud_mEnvse_initStaticEnvSe(u8, u8, u8, u8, const Vec*);\ninline void mDoAud_mEnvse_initStaticEnvSe(u8 param_0, u8 param_1, u8 param_2, u8 param_3, const BE<Vec>* param_4) { Vec _v = *param_4; mDoAud_mEnvse_initStaticEnvSe(param_0, param_1, param_2, param_3, \&_v); }\ninline void mDoAud_mEnvse_initStaticEnvSe(u8 param_0, u8 param_1, u8 param_2, u8 param_3, const Vec* param_4)|g' include/m_Do/m_Do_audio.h
-
-
+          sed -i 's|player->setPlayerPosAndAngle(\&actor_data->base\.position, player->current\.angle\.y, 0);|{ cXyz _pos = actor_data->base.position; player->setPlayerPosAndAngle(\&_pos, player->current.angle.y, 0); }|g' src/d/d_msg_flow.cpp
 
       - name: Configure CMake
         run: cmake --preset x-android-ci-armv7 -DPROTOC_EXECUTABLE=$(which protoc) -DDUSK_ENABLE_CODE_MODS=OFF -DCMAKE_CXX_FLAGS="-Wno-c++11-narrowing"
