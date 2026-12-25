@@ -98,6 +98,18 @@ jobs:
           sed -i 's|inline void mDoAud_mEnvse_initStaticEnvSe(u8 param_0, u8 param_1, u8 param_2, u8 param_3, const Vec\* param_4)|inline void mDoAud_mEnvse_initStaticEnvSe(u8, u8, u8, u8, const Vec*);\ninline void mDoAud_mEnvse_initStaticEnvSe(u8 param_0, u8 param_1, u8 param_2, u8 param_3, const BE<Vec>* param_4) { Vec _v = *param_4; mDoAud_mEnvse_initStaticEnvSe(param_0, param_1, param_2, param_3, \&_v); }\ninline void mDoAud_mEnvse_initStaticEnvSe(u8 param_0, u8 param_1, u8 param_2, u8 param_3, const Vec* param_4)|g' include/m_Do/m_Do_audio.h
           sed -i 's|player->setPlayerPosAndAngle(\&actor_data->base\.position, player->current\.angle\.y, 0);|{ cXyz _pos = actor_data->base.position; player->setPlayerPosAndAngle(\&_pos, player->current.angle.y, 0); }|g' src/d/d_msg_flow.cpp
           sed -i 's|inline f32 cM3d_LenSq(const Vec\* a, const Vec\* b)|inline f32 cM3d_LenSq(const Vec*, const Vec*);\ninline f32 cM3d_LenSq(const Vec* a, const BE<Vec>* b) { Vec _b = *b; return cM3d_LenSq(a, \&_b); }\ninline f32 cM3d_LenSq(const Vec* a, const Vec* b)|g' include/SSystem/SComponent/c_m3d.h
+          
+          python3 - << 'EOF'
+          import glob
+          targets = ["CMakeLists.txt"] + glob.glob("cmake/**/*.cmake", recursive=True)
+          for path in targets:
+              s = open(path).read()
+              if "--arch" in s or "symgen-" in s:
+                  print("Patching symgen in", path)
+                  lines = [l for l in s.splitlines() if "--arch" not in l and "symgen-" not in l]
+                  open(path, "w").write("\n".join(lines) + "\n")
+          EOF
+
 
       - name: Configure CMake
         run: cmake --preset x-android-ci-armv7 -DPROTOC_EXECUTABLE=$(which protoc) -DDUSK_ENABLE_CODE_MODS=OFF -DCMAKE_CXX_FLAGS="-Wno-c++11-narrowing"
