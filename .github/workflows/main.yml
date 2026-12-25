@@ -108,6 +108,13 @@ jobs:
           p = "src/dusk/main.cpp"
           s = open(p).read()
           hook = """
+          #include <cstdio>
+          #include <unistd.h>
+          #include <signal.h>
+          #include <unwind.h>
+          #include <dlfcn.h>
+          #include <fcntl.h>
+
           #include <signal.h>
           #include <unwind.h>
           #include <dlfcn.h>
