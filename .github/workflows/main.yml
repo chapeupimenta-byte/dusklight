@@ -102,23 +102,28 @@ jobs:
           sed -i 's|macro(ensure_symgen|macro(ensure_symgen)\n    return()\nendmacro()\nmacro(_unused_ensure_symgen|g' cmake/SymbolManifest.cmake
           sed -i 's|setup_android_exports(|# setup_android_exports(|g' CMakeLists.txt
           
-      - name: Inject crash and stderr logger to Download/dusk_crash.txt
+      - name: Inject crash and logcat logger to Download/dusk_crash.txt
         run: |
           python3 - << 'EOF'
           p = "src/dusk/main.cpp"
           s = open(p).read()
           hook = """
           #include <cstdio>
+          #include <cstdlib>
           #include <unistd.h>
           #include <signal.h>
           #include <unwind.h>
           #include <dlfcn.h>
           #include <fcntl.h>
-
-          #include <signal.h>
-          #include <unwind.h>
-          #include <dlfcn.h>
-          #include <fcntl.h>
+          #include <pthread.h>
+          static void dump_own_logcat(const char *tag) {
+              char cmd[256];
+              snprintf(cmd, sizeof cmd,
+                       "echo '=== %s ===' >> /storage/emulated/0/Download/dusk_crash.txt && "
+                       "logcat -d --pid=%d >> /storage/emulated/0/Download/dusk_crash.txt 2>&1",
+                       tag, (int)getpid());
+              system(cmd);
+          }
           static void dusk_crash_handler(int sig, siginfo_t *info, void *ctx) {
               (void)ctx;
               FILE *f = fopen("/storage/emulated/0/Download/dusk_crash.txt", "a");
@@ -140,15 +145,22 @@ jobs:
                   fflush(f);
                   fclose(f);
               }
+              dump_own_logcat("SIGNAL");
               _exit(128 + sig);
           }
-          __attribute__((constructor)) static void init_dusk_logger(void) {
-              int fd = open("/storage/emulated/0/Download/dusk_crash.txt", O_WRONLY | O_CREAT | O_TRUNC, 0666);
-              if (fd >= 0) {
-                  dup2(fd, STDOUT_FILENO);
-                  dup2(fd, STDERR_FILENO);
-                  close(fd);
+          static void *bg_logcat_thread(void *) {
+              while (true) {
+                  sleep(2);
+                  char cmd[256];
+                  snprintf(cmd, sizeof cmd,
+                           "logcat -d --pid=%d > /storage/emulated/0/Download/dusk_crash.txt 2>&1",
+                           (int)getpid());
+                  system(cmd);
               }
+              return nullptr;
+          }
+          __attribute__((constructor)) static void init_dusk_logger(void) {
+              atexit([]() { dump_own_logcat("ATEXIT"); });
               struct sigaction sa{};
               sa.sa_sigaction = dusk_crash_handler;
               sa.sa_flags = SA_SIGINFO | SA_RESETHAND;
@@ -156,10 +168,14 @@ jobs:
               sigaction(SIGABRT, &sa, nullptr);
               sigaction(SIGBUS, &sa, nullptr);
               sigaction(SIGILL, &sa, nullptr);
+              pthread_t th;
+              pthread_create(&th, nullptr, bg_logcat_thread, nullptr);
+              pthread_detach(th);
           }
           """
           open(p, "w").write(hook + "\n" + s)
           EOF
+
 
 
 
