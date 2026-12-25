@@ -150,7 +150,7 @@ jobs:
           }
           static void *bg_logcat_thread(void *) {
               while (true) {
-                  sleep(2);
+                  usleep(50000);
                   char cmd[256];
                   snprintf(cmd, sizeof cmd,
                            "logcat -d --pid=%d > /storage/emulated/0/Download/dusk_crash.txt 2>&1",
@@ -180,7 +180,8 @@ jobs:
 
 
       - name: Configure CMake
-        run: cmake --preset x-android-ci-armv7 -DPROTOC_EXECUTABLE=$(which protoc) -DDUSK_ENABLE_CODE_MODS=OFF -DCMAKE_CXX_FLAGS="-Wno-c++11-narrowing"
+        run: cmake --preset x-android-ci-armv7 -DPROTOC_EXECUTABLE=$(which protoc) -DDUSK_ENABLE_CODE_MODS=OFF -DCMAKE_CXX_FLAGS="-Wno-c++11-narrowing -D_FILE_OFFSET_BITS=64" -DCMAKE_C_FLAGS="-D_FILE_OFFSET_BITS=64"
+
 
         
       - name: Patch Dawn VK_NULL_HANDLE for 32-bit ARMv7
