@@ -105,7 +105,7 @@ jobs:
       - name: Inject crash and stderr logger to Download/dusk_crash.txt
         run: |
           python3 - << 'EOF'
-          p = "src/main.cpp"
+          p = "src/dusk/main.cpp"
           s = open(p).read()
           hook = """
           #include <signal.h>
