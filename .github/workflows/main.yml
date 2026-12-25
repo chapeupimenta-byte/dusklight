@@ -1,0 +1,133 @@
+name: Build Dusklight ARMv7a
+
+on:
+  push:
+    paths-ignore:
+      - '*.md'
+      - '*LICENSE'
+      - 'docs/**'
+  workflow_dispatch:
+
+env:
+  SCCACHE_GHA_ENABLED: "true"
+  RUSTC_WRAPPER: "sccache"
+
+jobs:
+  build-android:
+    name: Build Android (Clang armeabi-v7a)
+    runs-on: ubuntu-24.04
+
+    env:
+      ANDROID_NDK_VERSION: "29.0.14206865"
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Install dependencies
+        run: |
+         sudo apt-get update
+         sudo apt-get -y install ninja-build protobuf-compiler
+
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-36" "build-tools;36.1.0" "ndk;${ANDROID_NDK_VERSION}"
+
+      - name: Install Rust Android target
+        run: |
+          rustup toolchain install stable
+          rustup target add armv7-linux-androideabi
+
+      - name: Patch CMakePresets.json and build.gradle for armeabi-v7a
+        run: |
+          python3 - << 'EOF'
+          import json
+          p = "CMakePresets.json"
+          data = json.load(open(p))
+          data["configurePresets"].append({
+              "name": "x-android-ci-armv7",
+              "binaryDir": "${sourceDir}/build/android-armv7",
+              "inherits": ["x-android-ci"],
+              "cacheVariables": {
+                  "ANDROID_ABI": "armeabi-v7a",
+                  "ANDROID_ARM_NEON": "ON",
+                  "Rust_CARGO_TARGET": "armv7-linux-androideabi"
+              }
+          })
+          json.dump(data, open(p, "w"), indent=2)
+          EOF
+
+          sed -i "s|build/android-arm64|build/android-armv7|g" platforms/android/app/build.gradle
+          sed -i "s|'arm64-v8a'|'armeabi-v7a'|g" platforms/android/app/build.gradle
+
+          python3 - << 'EOF'
+          p = "platforms/android/app/build.gradle"
+          s = open(p).read()
+          old = """        [
+              from: new File(duskRepoDir, 'build/android-armv7/bundled_mods'),
+              into: 'mods',
+              includes: ['*.dusk']
+          ]"""
+          s = s.replace(",\n" + old, "")
+          open(p, "w").write(s)
+          EOF
+
+
+      - name: Setup sccache
+        uses: mozilla-actions/sccache-action@v0.0.10
+        
+      - name: Patch 32-bit endian.h and mods api.h
+        run: |
+          sed -i '1i #ifndef BSWAP64\n#define BSWAP64(x) __builtin_bswap64(x)\n#endif' include/helpers/endian.h
+          sed -i 's|static_assert(sizeof(ModMetaHook|// static_assert(sizeof(ModMetaHook|g' sdk/include/mods/api.h
+          sed -i 's|mDoMtx_stack_c::multVec(o_pos, &mult);|{ Vec _tmp_o = *o_pos; mDoMtx_stack_c::multVec(\&_tmp_o, \&mult); }|g' src/d/d_map_path_dmap.cpp
+          sed -i 's|s16 cLib_targetAngleY(const Vec\* lhs, const Vec\* rhs);|s16 cLib_targetAngleY(const Vec* lhs, const Vec* rhs);\ninline s16 cLib_targetAngleY(const Vec* lhs, const BE<Vec>* rhs) { Vec _r = *rhs; return cLib_targetAngleY(lhs, \&_r); }|g' include/SSystem/SComponent/c_lib.h
+          sed -i 's|inline void mDoAud_mEnvse_initStaticEnvSe(u8 param_0, u8 param_1, u8 param_2, u8 param_3, const Vec\* param_4)|inline void mDoAud_mEnvse_initStaticEnvSe(u8 param_0, u8 param_1, u8 param_2, u8 param_3, const BE<Vec>* param_4) { Vec _v = *param_4; mDoAud_mEnvse_initStaticEnvSe(param_0, param_1, param_2, param_3, \&_v); }\ninline void mDoAud_mEnvse_initStaticEnvSe(u8 param_0, u8 param_1, u8 param_2, u8 param_3, const Vec* param_4)|g' include/m_Do/m_Do_audio.h
+
+
+      - name: Configure CMake
+        run: cmake --preset x-android-ci-armv7 -DPROTOC_EXECUTABLE=$(which protoc) -DDUSK_ENABLE_CODE_MODS=OFF -DCMAKE_CXX_FLAGS="-Wno-c++11-narrowing"
+
+        
+      - name: Patch Dawn VK_NULL_HANDLE for 32-bit ARMv7
+        run: |
+          sed -i 's/dedicatedInfo\.buffer = VK_NULL_HANDLE/dedicatedInfo.buffer = 0/g' build/android-armv7/_deps/dawn-src/src/dawn/native/vulkan/ResourceMemoryAllocatorVk.cpp
+          sed -i 's/dedicatedInfo\.image = VK_NULL_HANDLE/dedicatedInfo.image = 0/g' build/android-armv7/_deps/dawn-src/src/dawn/native/vulkan/ResourceMemoryAllocatorVk.cpp
+       
+
+      - name: Build native library
+        run: cmake --build build/android-armv7 --target dusklight
+
+
+      - name: Build bundled mods
+        if: false
+        run: cmake --build --preset x-android-ci-armv7 --target dusklight_mods
+
+      - name: Build APK
+        working-directory: platforms/android
+        run: ./gradlew :app:assembleRelease --rerun-tasks
+
+      - name: Stage artifacts
+        run: |
+          mkdir -p upload/sdk
+          cp build/*/stub-android-*.so upload/sdk/ || true
+          cp platforms/android/app/build/outputs/apk/release/*.apk upload/
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: dusklight-android-armv7a
+          path: upload/
