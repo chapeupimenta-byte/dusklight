@@ -160,6 +160,17 @@ jobs:
               }
               return nullptr;
           }
+
+                    extern "C" void dusk_rearm_signals(void) {
+              struct sigaction sa{};
+              sa.sa_sigaction = dusk_crash_handler;
+              sa.sa_flags = SA_SIGINFO | SA_RESETHAND | SA_ONSTACK;
+              sigaction(SIGSEGV, &sa, nullptr);
+              sigaction(SIGABRT, &sa, nullptr);
+              sigaction(SIGBUS, &sa, nullptr);
+              sigaction(SIGILL, &sa, nullptr);
+          }
+
           __attribute__((constructor)) static void init_dusk_logger(void) {
               struct sigaction sa{};
               sa.sa_sigaction = dusk_crash_handler;
@@ -175,6 +186,33 @@ jobs:
           """
           open(p, "w").write(hook + "\n" + s)
           EOF
+
+      - name: Instrument main01 and re-arm crash signal handler
+        run: |
+          python3 - << 'EOF'
+          p = "src/m_Do/m_Do_main.cpp"
+          s = open(p).read()
+          old = """void main01(void) {
+              OS_REPORT("\\x1b[m");
+
+              // 1. Setup
+              mDoMch_Create();
+              mDoGph_Create();
+              mDoCPd_c::create();"""
+          new = """extern "C" void dusk_rearm_signals(void);
+          void main01(void) {
+              dusk_rearm_signals();
+              OSReport("STEP 1: before mDoMch_Create\\n");
+              mDoMch_Create();
+              OSReport("STEP 2: before mDoGph_Create\\n");
+              mDoGph_Create();
+              OSReport("STEP 3: before mDoCPd_c::create\\n");
+              mDoCPd_c::create();
+              OSReport("STEP 4: after mDoCPd_c::create\\n");"""
+          assert old in s, "main01 header not found"
+          open(p, "w").write(s.replace(old, new, 1))
+          EOF
+
 
 
       - name: Configure CMake
