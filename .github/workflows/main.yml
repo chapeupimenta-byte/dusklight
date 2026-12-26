@@ -213,7 +213,17 @@ jobs:
           open(p, "w").write(s.replace(old, new, 1))
           EOF
 
-
+      - name: Patch JUTResFont 32-bit placement new[] alignment bug
+        run: |
+          python3 - << 'EOF'
+          p = "libs/JSystem/src/JUtility/JUTResFont.cpp"
+          s = open(p).read()
+          s = s.replace("mpWidthBlocks = JKR_NEW_ARRAY_ARGS(ResFONT::WID1*, mWid1BlockNum, p);", "mpWidthBlocks = (ResFONT::WID1**)p;")
+          s = s.replace("mpGlyphBlocks = JKR_NEW_ARRAY_ARGS(ResFONT::GLY1*, mGly1BlockNum, p);", "mpGlyphBlocks = (ResFONT::GLY1**)p;")
+          s = s.replace("mpMapBlocks = JKR_NEW_ARRAY_ARGS(ResFONT::MAP1*, mMap1BlockNum, p);", "mpMapBlocks = (ResFONT::MAP1**)p;")
+          open(p, "w").write(s)
+          EOF
+                
 
       - name: Configure CMake
         run: cmake --preset x-android-ci-armv7 -DPROTOC_EXECUTABLE=$(which protoc) -DDUSK_ENABLE_CODE_MODS=OFF -DCMAKE_CXX_FLAGS="-Wno-c++11-narrowing -D_FILE_OFFSET_BITS=64" -DCMAKE_C_FLAGS="-D_FILE_OFFSET_BITS=64"
