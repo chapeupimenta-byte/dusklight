@@ -110,42 +110,43 @@ jobs:
           hook = """
           #include <cstdio>
           #include <cstdlib>
+          #include <cstring>
           #include <unistd.h>
           #include <signal.h>
           #include <unwind.h>
           #include <dlfcn.h>
           #include <fcntl.h>
           #include <pthread.h>
-          static void dump_own_logcat(const char *tag) {
-              char cmd[256];
-              snprintf(cmd, sizeof cmd,
-                       "echo '=== %s ===' >> /storage/emulated/0/Download/dusk_crash.txt && "
-                       "logcat -d --pid=%d >> /storage/emulated/0/Download/dusk_crash.txt 2>&1",
-                       tag, (int)getpid());
-              system(cmd);
+          static void write_hex(int fd, uintptr_t v) {
+              char buf[16];
+              const char *h = "0123456789ABCDEF";
+              for (int i = 0; i < (int)(sizeof(uintptr_t) * 2); i++)
+                  buf[sizeof(uintptr_t) * 2 - 1 - i] = h[(v >> (i * 4)) & 0xF];
+              write(fd, buf, sizeof(uintptr_t) * 2);
           }
           static void dusk_crash_handler(int sig, siginfo_t *info, void *ctx) {
               (void)ctx;
-              FILE *f = fopen("/storage/emulated/0/Download/dusk_crash.txt", "a");
-              if (f) {
-                  fprintf(f, "\\n=== CRASH SIGNAL %d si_addr=%p ===\\n", sig, info ? info->si_addr : nullptr);
-                  struct State { FILE *f; int n; } st{f, 0};
+              int fd = open("/storage/emulated/0/Download/dusk_signal.txt", O_WRONLY | O_CREAT | O_TRUNC, 0666);
+              if (fd >= 0) {
+                  write(fd, "SIG=", 4); write_hex(fd, (uintptr_t)sig);
+                  write(fd, " ADDR=", 6); write_hex(fd, info ? (uintptr_t)info->si_addr : 0);
+                  write(fd, "\\n", 1);
+                  struct State { int fd; int n; } st{fd, 0};
                   _Unwind_Backtrace([](struct _Unwind_Context *c, void *arg) -> _Unwind_Reason_Code {
                       auto *s = (State *)arg;
                       uintptr_t pc = _Unwind_GetIP(c);
                       if (pc && s->n++ < 25) {
                           Dl_info dli{};
                           dladdr((void *)pc, &dli);
-                          fprintf(s->f, "  #%02d pc=%p (%s + 0x%x)\\n", s->n, (void *)pc,
-                                  dli.dli_sname ? dli.dli_sname : "?",
-                                  dli.dli_saddr ? (unsigned)(pc - (uintptr_t)dli.dli_saddr) : 0);
+                          write(s->fd, "PC=", 3); write_hex(s->fd, pc);
+                          write(s->fd, " BASE=", 6); write_hex(s->fd, (uintptr_t)dli.dli_fbase);
+                          if (dli.dli_sname) { write(s->fd, " ", 1); write(s->fd, dli.dli_sname, strlen(dli.dli_sname)); }
+                          write(s->fd, "\\n", 1);
                       }
                       return _URC_NO_REASON;
                   }, &st);
-                  fflush(f);
-                  fclose(f);
+                  close(fd);
               }
-              dump_own_logcat("SIGNAL");
               _exit(128 + sig);
           }
           static void *bg_logcat_thread(void *) {
@@ -160,10 +161,9 @@ jobs:
               return nullptr;
           }
           __attribute__((constructor)) static void init_dusk_logger(void) {
-              atexit([]() { dump_own_logcat("ATEXIT"); });
               struct sigaction sa{};
               sa.sa_sigaction = dusk_crash_handler;
-              sa.sa_flags = SA_SIGINFO | SA_RESETHAND;
+              sa.sa_flags = SA_SIGINFO | SA_RESETHAND | SA_ONSTACK;
               sigaction(SIGSEGV, &sa, nullptr);
               sigaction(SIGABRT, &sa, nullptr);
               sigaction(SIGBUS, &sa, nullptr);
@@ -175,8 +175,6 @@ jobs:
           """
           open(p, "w").write(hook + "\n" + s)
           EOF
-
-
 
 
       - name: Configure CMake
