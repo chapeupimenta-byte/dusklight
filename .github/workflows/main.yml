@@ -250,6 +250,13 @@ jobs:
 
       - name: Build native library
         run: cmake --build build/android-armv7 --target dusklight
+        
+      - name: Decode crash addresses with llvm-addr2line
+        run: |
+          ADDR2LINE="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-addr2line"
+          SO_FILE=$(find build/android-armv7 -name "libdusklight.so" | head -n 1)
+          echo "Using SO: $SO_FILE"
+          "$ADDR2LINE" -f -C -e "$SO_FILE" 0x00B9683A 0x0172CB0A
 
 
       - name: Build bundled mods
