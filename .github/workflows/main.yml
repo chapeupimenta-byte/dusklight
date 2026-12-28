@@ -218,6 +218,7 @@ jobs:
           python3 - << 'EOF'
           p = "libs/JSystem/src/JUtility/JUTResFont.cpp"
           s = open(p).read()
+          s = s.replace("\t", "    ")
           s = s.replace("mpWidthBlocks = JKR_NEW_ARRAY_ARGS(ResFONT::WID1*, mWid1BlockNum, p);", "mpWidthBlocks = (ResFONT::WID1**)p;")
           s = s.replace("mpGlyphBlocks = JKR_NEW_ARRAY_ARGS(ResFONT::GLY1*, mGly1BlockNum, p);", "mpGlyphBlocks = (ResFONT::GLY1**)p;")
           s = s.replace("mpMapBlocks = JKR_NEW_ARRAY_ARGS(ResFONT::MAP1*, mMap1BlockNum, p);", "mpMapBlocks = (ResFONT::MAP1**)p;")
@@ -235,8 +236,13 @@ jobs:
                        (u32)block.textureHeight, pageCount, mJoinedTextureHeight);"""
           assert old_tex in s, "mJoinedTextureHeight line not found"
           s = s.replace(old_tex, new_tex, 1)
+          s = s.replace("    BlockHeader* data = (BlockHeader*)mResFont->data;\n    for (u32 i = 0; i < mResFont->numBlocks; i++) {",
+                        "    u8* pData = (u8*)&mResFont->data;\n    for (u32 i = 0; i < mResFont->numBlocks; i++) {\n        BlockHeader* data = (BlockHeader*)pData;")
+          s = s.replace("        data = (BlockHeader*)(((Ptr)data) + data->size);",
+                        "        pData += ((BlockHeader*)pData)->size;")
           open(p, "w").write(s)
           EOF
+
 
                 
       - name: Configure CMake
